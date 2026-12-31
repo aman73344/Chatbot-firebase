@@ -4,6 +4,7 @@ import { getAdminAuth } from "@/lib/firebase-admin";
 import { ensureUserProfile } from "@/lib/users";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: { signIn: "/login" },
   providers: [
