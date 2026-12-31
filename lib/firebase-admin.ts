@@ -9,31 +9,47 @@ import {
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
+type ServiceAccount = {
+  project_id?: string;
+  client_email?: string;
+  private_key?: string;
+};
+
+function parseServiceAccountJson(raw: string): ServiceAccount {
+  try {
+    return JSON.parse(raw) as ServiceAccount;
+  } catch {
+    const stringValue = (key: string) =>
+      raw.match(new RegExp(`"${key}"\\s*:\\s*"([^"]+)"`))?.[1];
+    const privateKey = raw.match(/"private_key"\s*:\s*"([\s\S]*?)"\s*[,}]/)?.[1];
+    return {
+      project_id: stringValue("project_id"),
+      client_email: stringValue("client_email"),
+      private_key: privateKey?.replace(/\\n/g, "\n").replace(/\r\n/g, "\n"),
+    };
+  }
+}
+
 function getFirebaseApp() {
   const [existingApp] = getApps();
   if (existingApp) return existingApp;
 
   const credentials = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
   if (credentials?.startsWith("{")) {
-    try {
-      const parsed = JSON.parse(credentials) as {
-        project_id?: string;
-        client_email?: string;
-        private_key?: string;
-      };
-      if (parsed.project_id && parsed.client_email && parsed.private_key) {
-        return initializeApp({
-          projectId: parsed.project_id,
-          credential: cert({
-            projectId: parsed.project_id,
-            clientEmail: parsed.client_email,
-            privateKey: parsed.private_key,
-          }),
-        });
-      }
-    } catch {
-      throw new Error("GOOGLE_APPLICATION_CREDENTIALS contains invalid JSON.");
+    const parsed = parseServiceAccountJson(credentials);
+    if (!parsed.project_id || !parsed.client_email || !parsed.private_key) {
+      throw new Error(
+        "GOOGLE_APPLICATION_CREDENTIALS JSON is missing project_id, client_email, or private_key.",
+      );
     }
+    return initializeApp({
+      projectId: parsed.project_id,
+      credential: cert({
+        projectId: parsed.project_id,
+        clientEmail: parsed.client_email,
+        privateKey: parsed.private_key,
+      }),
+    });
   }
 
   if (credentials && fs.existsSync(credentials)) {
