@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 
@@ -11,6 +12,7 @@ export default function HomePage() {
 }
 
 async function HomeContent() {
+  await io();
   const session = await auth();
   if (session) redirect("/chat");
 

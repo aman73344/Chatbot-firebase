@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import GoogleAuthSection from "@/components/google-auth-section";
@@ -14,6 +15,7 @@ export default function SignupPage() {
 }
 
 async function SignupContent() {
+  await io();
   const session = await auth();
   if (session) redirect("/chat");
 
