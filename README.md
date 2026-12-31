@@ -1,5 +1,22 @@
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
+## Application structure
+
+Application source belongs in the project root: `auth.ts`, `lib/`, `types/`, and
+`app/`. Keep source files out of `.next/`; Next.js regenerates that directory
+as build output. The API routes are in `app/api/auth/[...nextauth]/`,
+`app/api/signup/`, and `app/api/health/`.
+
+Firebase Admin can use either `GOOGLE_APPLICATION_CREDENTIALS`, set to the path
+of a rotated service-account JSON file kept outside the repository, or
+`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`.
+Credential sign-in also requires `FIREBASE_WEB_API_KEY` from the same Firebase
+project as the service account.
+
+Auth.js also requires a private `AUTH_SECRET` in `.env.local`. Generate one
+locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
+and never commit it.
+
 ## Getting Started
 
 First, run the development server:
