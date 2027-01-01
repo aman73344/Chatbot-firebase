@@ -20,6 +20,17 @@ of a rotated service-account JSON file kept outside the repository, or
 Credential sign-in also requires `FIREBASE_WEB_API_KEY` from the same Firebase
 project as the service account.
 
+## Database provider
+
+Set `DB_PROVIDER=supabase`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in
+both `.env.local` and Vercel's environment variables to use one shared database.
+Keep the service-role key server-only; never expose it with a `NEXT_PUBLIC_`
+variable. Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL
+Editor if the `profiles`, `chats`, and `messages` tables do not already exist.
+Set `DB_PROVIDER=firestore` only if you intend to use Firebase for app data.
+The app fails explicitly if the provider is missing or unsupported instead of
+silently switching databases.
+
 Auth.js also requires a private `AUTH_SECRET` in `.env.local`. Generate one
 locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
 and never commit it.
