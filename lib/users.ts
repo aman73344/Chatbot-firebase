@@ -21,6 +21,11 @@ export async function ensureUserProfile(
     return { role: "user" as Role, status: "active" };
   }
 
-  const data = snap.data()!;
-  return { role: data.role as Role, status: data.status as string };
+  const data = snap.data() ?? {};
+  const role: Role =
+    data.role === "admin" || data.role === "superadmin" || data.role === "user"
+      ? data.role
+      : "user";
+  const status = typeof data.status === "string" && data.status ? data.status : "active";
+  return { role, status };
 }
