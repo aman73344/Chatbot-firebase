@@ -7,13 +7,6 @@ Application source belongs in the project root: `auth.ts`, `lib/`, `types/`, and
 as build output. The API routes are in `app/api/auth/[...nextauth]/`,
 `app/api/signup/`, and `app/api/health/`.
 
-## Roles and access
-
-- Users can use the chatbot and see their own conversations.
-- Admins can view all conversations; conversations belonging to other users are read-only.
-- Superadmins can view and delete all conversations, change user roles, and suspend or reactivate accounts.
-- New accounts start as users. Bootstrap the first superadmin by setting the account's stored role to `superadmin` (`users/{uid}` in Firestore, or the matching `profiles` row's `role` in Supabase).
-
 Firebase Admin can use either `GOOGLE_APPLICATION_CREDENTIALS`, set to the path
 of a rotated service-account JSON file kept outside the repository, or
 `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`.

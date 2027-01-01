@@ -1,35 +1,31 @@
-﻿import "server-only";
-import { DB } from "@/lib/db";
+import "server-only";
+import { FieldValue } from "firebase-admin/firestore";
+import { getAdminDb } from "@/lib/firebase-admin";
 import type { Role } from "@/types/next-auth";
 
-const VALID_ROLES: Role[] = ["user", "admin", "superadmin"];
+export async function ensureUserProfile(
+  uid: string,
+  email: string,
+  name?: string | null,
+) {
+  const ref = getAdminDb().collection("users").doc(uid);
+  const snap = await ref.get();
+  if (!snap.exists) {
+    await ref.set({
+      email,
+      name: name ?? null,
+      role: "user" as Role,
+      status: "active",
+      createdAt: FieldValue.serverTimestamp(),
+    });
+    return { role: "user" as Role, status: "active" };
+  }
 
-function normalizeRole(value: unknown): Role {
-  return typeof value === "string" && (VALID_ROLES as string[]).includes(value)
-    ? (value as Role)
-    : "user";
-}
-
-function normalizeStatus(value: unknown): string {
-  return typeof value === "string" && value ? value : "active";
-}
-
-export async function ensureUserProfile(uid: string, email: string, name?: string | null) {
-  const profile = await DB.ensureUserProfile(uid, email, name);
-  return { ...profile, role: normalizeRole(profile.role), status: normalizeStatus(profile.status) };
-}
-
-export async function getUserAccess(uid: string) {
-  const profile = await DB.getUser(uid);
-  if (!profile) return null;
-  return { ...profile, role: normalizeRole(profile.role), status: normalizeStatus(profile.status) };
-}
-
-export async function listUserAccess() {
-  const profiles = await DB.getUsers();
-  return profiles.map((profile) => ({
-    ...profile,
-    role: normalizeRole(profile.role),
-    status: normalizeStatus(profile.status),
-  }));
+  const data = snap.data() ?? {};
+  const role: Role =
+    data.role === "admin" || data.role === "superadmin" || data.role === "user"
+      ? data.role
+      : "user";
+  const status = typeof data.status === "string" && data.status ? data.status : "active";
+  return { role, status };
 }

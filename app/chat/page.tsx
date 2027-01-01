@@ -1,16 +1,9 @@
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
-import { signOut } from "@/auth";
-import { requireUser } from "@/lib/guards";
-import { DB } from "@/lib/db";
+import { requireUser } from "@/lib/guard";
+import { getAdminDb } from "@/lib/firebase-admin";
 import ChatClient from "@/components/chat-client";
 
-export type ChatListItem = {
-  id: string;
-  title: string;
-  ownerEmail?: string | null;
-  canDelete: boolean;
-};
+export type ChatListItem = { id: string; title: string };
 
 export default function ChatPage({
   searchParams,
@@ -32,54 +25,39 @@ async function ChatContent({
   searchParams: Promise<{ chatId?: string }>;
 }) {
   const session = await requireUser();
-  const isStaff = session.user.role !== "user";
-  const isSuperadmin = session.user.role === "superadmin";
-  const [{ chatId }, chatRows] = await Promise.all([
+  const [{ chatId }, snap] = await Promise.all([
     searchParams,
-    DB.listChats(isStaff ? undefined : session.user.id, isStaff ? 500 : 20),
+    getAdminDb()
+      .collection("chats")
+      .where("ownerId", "==", session.user.id)
+      .limit(50)
+      .get(),
   ]);
 
+  const chats: ChatListItem[] = snap.docs
+    .map((doc) => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        title: typeof data.title === "string" && data.title ? data.title : "Untitled chat",
+        updatedAt:
+          typeof data.updatedAt?.toMillis === "function"
+            ? data.updatedAt.toMillis()
+            : 0,
+      };
+    })
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, 20)
+    .map(({ id, title }) => ({ id, title }));
+
   const activeChatId = typeof chatId === "string" && chatId ? chatId : null;
-  const activeChat = activeChatId ? await DB.getChat(activeChatId) : null;
-  if (
-    activeChatId &&
-    (!activeChat ||
-      (!isStaff && activeChat.ownerId !== session.user.id))
-  ) {
-    redirect("/chat");
-  }
-
-  const chats: ChatListItem[] = chatRows.map((c) => ({
-    id: c.id,
-    title: c.title || "Untitled chat",
-    ownerEmail: isStaff ? c.ownerEmail ?? null : null,
-    canDelete: isSuperadmin || c.ownerId === session.user.id,
-  }));
-
-  const canReplyToActiveChat =
-    !activeChat || isSuperadmin || activeChat.ownerId === session.user.id;
-
   return (
     <main>
       <ChatClient
         key={activeChatId ?? "new"}
         initialChatId={activeChatId}
         chats={chats}
-        isStaff={isStaff}
-        isSuperadmin={isSuperadmin}
-        canReplyToActiveChat={canReplyToActiveChat}
       />
-      <form
-        action={async () => {
-          "use server";
-          await signOut({ redirectTo: "/login" });
-        }}
-        className="mx-auto max-w-2xl px-6 pb-6"
-      >
-        <button type="submit" className="text-sm underline">
-          Sign out
-        </button>
-      </form>
     </main>
   );
 }
