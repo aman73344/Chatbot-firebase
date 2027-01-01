@@ -18,8 +18,8 @@ export type Chat = {
 };
 
 export type ChatMessage = {
-  role: "user" | "assistant";
-  content: string;
+  role: "user" | "model";
+  text: string;
 };
 
 //get,create,update,delete,query,translator
@@ -40,7 +40,7 @@ export abstract class BaseDB {
   abstract getChat(chatId: string): Promise<Chat | null>;
   abstract listChats(ownerId?: string, limit?: number): Promise<Chat[]>;
   abstract getMessages(chatId: string, limit?: number): Promise<ChatMessage[]>;
-  abstract addMessage(chatId: string, role: "user" | "assistant", content: string): Promise<void>;
+  abstract addMessage(chatId: string, role: "user" | "model", text: string): Promise<void>;
   abstract touchChat(chatId: string): Promise<void>;
   abstract deleteChat(chatId: string): Promise<void>;
 }
