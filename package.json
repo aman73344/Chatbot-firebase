@@ -21,6 +21,9 @@
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
   },
+  "overrides": {
+    "jwks-rsa": "3.2.2"
+  },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
