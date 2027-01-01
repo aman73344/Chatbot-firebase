@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { ChatListItem } from "@/app/chat/page";
 
@@ -12,22 +12,28 @@ type Message = {
 export default function ChatClient({
   initialChatId,
   chats,
+  isStaff,
+  isSuperadmin = false,
+  canReplyToActiveChat,
 }: {
   initialChatId: string | null;
   chats: ChatListItem[];
+  isStaff: boolean;
+  isSuperadmin?: boolean;
+  canReplyToActiveChat: boolean;
 }) {
   const router = useRouter();
-  const loadedChatIdRef = useRef<string | null>(null);
+  const [chatList, setChatList] = useState(chats);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [chatId, setChatId] = useState<string | null>(initialChatId);
   const [loading, setLoading] = useState(false);
   const [loadingHistory, setLoadingHistory] = useState(initialChatId !== null);
   const [error, setError] = useState("");
+  const [deletingChatId, setDeletingChatId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!initialChatId || loadedChatIdRef.current === initialChatId) return;
-    loadedChatIdRef.current = initialChatId;
+    if (!initialChatId) return;
 
     let cancelled = false;
     fetch(`/api/chat?chatId=${encodeURIComponent(initialChatId)}`)
@@ -57,13 +63,35 @@ export default function ChatClient({
   }, [initialChatId, router]);
 
   function startNewChat() {
-    loadedChatIdRef.current = null;
     setMessages([]);
     setChatId(null);
     setError("");
     setInput("");
     setLoadingHistory(false);
     router.replace("/chat");
+  }
+
+  async function deleteChat(chatIdToDelete: string) {
+    if (!window.confirm("Delete this conversation? This cannot be undone.")) return;
+
+    setError("");
+    setDeletingChatId(chatIdToDelete);
+    try {
+      const response = await fetch(`/api/chat?chatId=${encodeURIComponent(chatIdToDelete)}`, {
+        method: "DELETE",
+      });
+      if (!response.ok) {
+        setError("Could not delete the conversation. Please try again.");
+        return;
+      }
+
+      setChatList((current) => current.filter((chat) => chat.id !== chatIdToDelete));
+      if (chatIdToDelete === chatId) startNewChat();
+    } catch {
+      setError("Could not reach the server. Please try again.");
+    } finally {
+      setDeletingChatId(null);
+    }
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -98,9 +126,8 @@ export default function ChatClient({
 
       const data = body as { chatId?: string; reply?: string };
       if (typeof data.chatId === "string" && data.chatId !== chatId) {
-        loadedChatIdRef.current = data.chatId;
         setChatId(data.chatId);
-        router.replace(`/chat?chatId=${encodeURIComponent(data.chatId)}`);
+        window.history.replaceState(null, "", `/chat?chatId=${encodeURIComponent(data.chatId)}`);
       }
       if (typeof data.reply === "string") {
         setMessages((prev) => [...prev, { role: "assistant", text: data.reply! }]);
@@ -120,26 +147,43 @@ export default function ChatClient({
           <button type="button" onClick={startNewChat} className="underline">
             New chat
           </button>
-          <a href="/dashboard" className="underline">
-            Dashboard
-          </a>
+          {isStaff ? (
+            <a href={isSuperadmin ? "/superadmin" : "/admin"} className="underline">
+              {isSuperadmin ? "Superadmin" : "Admin"}
+            </a>
+          ) : null}
         </div>
       </div>
 
-      {chats.length > 0 && (
+      {chatList.length > 0 && (
         <div className="rounded border p-3">
-          <p className="mb-2 text-xs font-semibold text-gray-600">Your chats</p>
+          <p className="mb-2 text-xs font-semibold text-gray-600">
+            {isStaff ? "All chats" : "Your chats"}
+          </p>
           <ul className="space-y-1 text-sm">
-            {chats.map((item) => (
-              <li key={item.id}>
+            {chatList.map((item) => (
+              <li key={item.id} className="flex items-center gap-2">
                 <a
                   href={`/chat?chatId=${encodeURIComponent(item.id)}`}
-                  className={`block truncate rounded px-2 py-1 ${
-                    item.id === chatId ? "bg-gray-200 font-semibold" : "hover:bg-gray-100"
+                  className={`min-w-0 flex-1 truncate rounded px-2 py-1 ${
+                    item.id === (initialChatId ?? chatId) ? "bg-gray-200 font-semibold" : "hover:bg-gray-100"
                   }`}
                 >
                   {item.title}
+                  {isStaff && item.ownerEmail ? (
+                    <span className="ml-2 text-xs text-gray-500">({item.ownerEmail})</span>
+                  ) : null}
                 </a>
+                {item.canDelete ? (
+                  <button
+                    type="button"
+                    onClick={() => deleteChat(item.id)}
+                    disabled={deletingChatId === item.id}
+                    className="shrink-0 px-2 py-1 text-xs text-red-700 underline disabled:opacity-60"
+                  >
+                    {deletingChatId === item.id ? "Deleting..." : "Delete"}
+                  </button>
+                ) : null}
               </li>
             ))}
           </ul>
@@ -147,7 +191,7 @@ export default function ChatClient({
       )}
 
       <div className="min-h-[50vh] space-y-3 rounded border bg-white p-4">
-        {loadingHistory ? (
+        {loadingHistory && initialChatId ? (
           <p className="text-sm text-gray-500">Loading conversation...</p>
         ) : messages.length === 0 ? (
           <p className="text-gray-500">Ask something to start the conversation.</p>
@@ -178,21 +222,29 @@ export default function ChatClient({
       )}
 
       <form onSubmit={onSubmit} className="flex gap-2">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="Type your message..."
-          aria-label="Message"
-          className="flex-1 rounded border p-2"
-          disabled={loading || loadingHistory}
-        />
-        <button
-          type="submit"
-          disabled={loading || loadingHistory || !input.trim()}
-          className="rounded bg-black px-4 py-2 text-white disabled:opacity-60"
-        >
-          Send
-        </button>
+        {canReplyToActiveChat ? (
+          <>
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Type your message..."
+              aria-label="Message"
+              className="flex-1 rounded border p-2"
+              disabled={loading || (loadingHistory && !!initialChatId)}
+            />
+            <button
+              type="submit"
+              disabled={loading || (loadingHistory && !!initialChatId) || !input.trim()}
+              className="rounded bg-black px-4 py-2 text-white disabled:opacity-60"
+            >
+              Send
+            </button>
+          </>
+        ) : (
+          <p className="rounded border p-3 text-sm text-gray-600">
+            Admin chat view is read-only. Start a new chat to use the chatbot.
+          </p>
+        )}
       </form>
     </div>
   );

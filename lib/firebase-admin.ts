@@ -59,27 +59,21 @@ function getFirebaseApp() {
     });
   }
 
-  return initializeApp({
-    projectId: process.env.FIREBASE_PROJECT_ID,
-    credential: getFirebaseCredentialFromEnvironment(),
-  });
-}
-
-function getFirebaseCredentialFromEnvironment() {
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
   const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n");
-  if (!projectId || !clientEmail || !privateKey) {
-    throw new Error(
-      "Firebase Admin credentials are missing. On Vercel set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY (or GOOGLE_APPLICATION_CREDENTIALS as inline JSON).",
-    );
+  if (projectId && clientEmail && privateKey) {
+    return initializeApp({
+      projectId,
+      credential: cert({ projectId, clientEmail, privateKey }),
+    });
   }
 
-  return cert({
-    projectId,
-    clientEmail,
-    privateKey,
-  });
+  const looksLikeInlineJson = Boolean(credentials?.startsWith("{"));
+  const looksLikeFilePath = Boolean(credentials) && !looksLikeInlineJson;
+  throw new Error(
+    `Firebase Admin credentials are missing/invalid. FIREBASE_PROJECT_ID=${projectId ? "set" : "missing"}, FIREBASE_CLIENT_EMAIL=${clientEmail ? "set" : "missing"}, FIREBASE_PRIVATE_KEY=${privateKey ? "set" : "missing"}, GOOGLE_APPLICATION_CREDENTIALS=${credentials ? (looksLikeFilePath ? "set but not valid JSON/file on server" : "set") : "missing"}. On Vercel use FIREBASE_PROJECT_ID + FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY, or set GOOGLE_APPLICATION_CREDENTIALS to the full service-account JSON.`,
+  );
 }
 
 export function getAdminAuth() {

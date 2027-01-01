@@ -7,11 +7,29 @@ Application source belongs in the project root: `auth.ts`, `lib/`, `types/`, and
 as build output. The API routes are in `app/api/auth/[...nextauth]/`,
 `app/api/signup/`, and `app/api/health/`.
 
+## Roles and access
+
+- Users can use the chatbot and see their own conversations.
+- Admins can view all conversations; conversations belonging to other users are read-only.
+- Superadmins can view and delete all conversations, change user roles, and suspend or reactivate accounts.
+- New accounts start as users. Bootstrap the first superadmin by setting the account's stored role to `superadmin` (`users/{uid}` in Firestore, or the matching `profiles` row's `role` in Supabase).
+
 Firebase Admin can use either `GOOGLE_APPLICATION_CREDENTIALS`, set to the path
 of a rotated service-account JSON file kept outside the repository, or
 `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY`.
 Credential sign-in also requires `FIREBASE_WEB_API_KEY` from the same Firebase
 project as the service account.
+
+## Database provider
+
+Set `DB_PROVIDER=supabase`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY` in
+both `.env.local` and Vercel's environment variables to use one shared database.
+Keep the service-role key server-only; never expose it with a `NEXT_PUBLIC_`
+variable. Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL
+Editor if the `profiles`, `chats`, and `messages` tables do not already exist.
+Set `DB_PROVIDER=firestore` only if you intend to use Firebase for app data.
+The app fails explicitly if the provider is missing or unsupported instead of
+silently switching databases.
 
 Auth.js also requires a private `AUTH_SECRET` in `.env.local`. Generate one
 locally with `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`
