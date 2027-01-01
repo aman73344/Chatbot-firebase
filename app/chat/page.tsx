@@ -50,10 +50,12 @@ async function ChatContent({
     .slice(0, 20)
     .map(({ id, title }) => ({ id, title }));
 
+  const activeChatId = typeof chatId === "string" && chatId ? chatId : null;
   return (
     <main>
       <ChatClient
-        initialChatId={typeof chatId === "string" && chatId ? chatId : null}
+        key={activeChatId ?? "new"}
+        initialChatId={activeChatId}
         chats={chats}
       />
     </main>

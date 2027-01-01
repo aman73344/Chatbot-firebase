@@ -1,6 +1,6 @@
-"use client";
+﻿"use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import type { ChatListItem } from "@/app/chat/page";
 
@@ -17,7 +17,6 @@ export default function ChatClient({
   chats: ChatListItem[];
 }) {
   const router = useRouter();
-  const loadedChatIdRef = useRef<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [chatId, setChatId] = useState<string | null>(initialChatId);
@@ -26,8 +25,7 @@ export default function ChatClient({
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!initialChatId || loadedChatIdRef.current === initialChatId) return;
-    loadedChatIdRef.current = initialChatId;
+    if (!initialChatId) return;
 
     let cancelled = false;
     fetch(`/api/chat?chatId=${encodeURIComponent(initialChatId)}`)
@@ -57,7 +55,6 @@ export default function ChatClient({
   }, [initialChatId, router]);
 
   function startNewChat() {
-    loadedChatIdRef.current = null;
     setMessages([]);
     setChatId(null);
     setError("");
@@ -98,9 +95,8 @@ export default function ChatClient({
 
       const data = body as { chatId?: string; reply?: string };
       if (typeof data.chatId === "string" && data.chatId !== chatId) {
-        loadedChatIdRef.current = data.chatId;
         setChatId(data.chatId);
-        router.replace(`/chat?chatId=${encodeURIComponent(data.chatId)}`);
+        window.history.replaceState(null, "", `/chat?chatId=${encodeURIComponent(data.chatId)}`);
       }
       if (typeof data.reply === "string") {
         setMessages((prev) => [...prev, { role: "assistant", text: data.reply! }]);
@@ -135,7 +131,7 @@ export default function ChatClient({
                 <a
                   href={`/chat?chatId=${encodeURIComponent(item.id)}`}
                   className={`block truncate rounded px-2 py-1 ${
-                    item.id === chatId ? "bg-gray-200 font-semibold" : "hover:bg-gray-100"
+                    item.id === (initialChatId ?? chatId) ? "bg-gray-200 font-semibold" : "hover:bg-gray-100"
                   }`}
                 >
                   {item.title}
@@ -147,7 +143,7 @@ export default function ChatClient({
       )}
 
       <div className="min-h-[50vh] space-y-3 rounded border bg-white p-4">
-        {loadingHistory ? (
+        {loadingHistory && initialChatId ? (
           <p className="text-sm text-gray-500">Loading conversation...</p>
         ) : messages.length === 0 ? (
           <p className="text-gray-500">Ask something to start the conversation.</p>
@@ -184,11 +180,11 @@ export default function ChatClient({
           placeholder="Type your message..."
           aria-label="Message"
           className="flex-1 rounded border p-2"
-          disabled={loading || loadingHistory}
+          disabled={loading || (loadingHistory && !!initialChatId)}
         />
         <button
           type="submit"
-          disabled={loading || loadingHistory || !input.trim()}
+          disabled={loading || (loadingHistory && !!initialChatId) || !input.trim()}
           className="rounded bg-black px-4 py-2 text-white disabled:opacity-60"
         >
           Send
