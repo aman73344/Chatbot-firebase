@@ -1,7 +1,7 @@
 import { Suspense } from "react";
-import { io } from "next/cache";
+import { signOut } from "@/auth";
 import { redirect } from "next/navigation";
-import { auth, signOut } from "@/auth";
+import { requireUser } from "@/lib/guards";
 import GoogleAuthSection from "@/components/google-auth-section";
 import { getFirebaseWebConfig } from "@/lib/firebase-web-config";
 
@@ -18,9 +18,8 @@ export default function DashboardPage() {
 }
 
 async function DashboardContent() {
-  await io();
-  const session = await auth();
-  if (!session) redirect("/login");
+  const session = await requireUser();
+  if (session.user.role === "user") redirect("/chat");
   const config = getFirebaseWebConfig();
 
   return (
@@ -29,8 +28,17 @@ async function DashboardContent() {
       <p className="mt-2">Email: {session.user.email ?? "Not set"}</p>
       <p>Role: {session.user.role}</p>
       <a href="/chat" className="mt-4 inline-block bg-black p-2 text-white">
-        Open AI Chat
+        View chats
       </a>
+      {session.user.role === "superadmin" ? (
+        <a href="/superadmin" className="ml-3 inline-block border p-2">
+          Superadmin controls
+        </a>
+      ) : (
+        <a href="/admin" className="ml-3 inline-block border p-2">
+          Admin
+        </a>
+      )}
       {config && session.user.provider === "google" ? (
         <GoogleAuthSection config={config} mode="signout" />
       ) : (
